@@ -35,6 +35,26 @@ main{padding:16px}
 .seg button{border:0;background:var(--card);color:var(--ink);padding:10px 14px;cursor:pointer;min-height:44px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 label.ck{display:flex;gap:6px;align-items:center;cursor:pointer}
+.cb{position:relative;flex:1 1 260px;display:flex}
+.tools .cb input{flex:1;padding-right:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 44px 10px 12px;font-size:16px;min-height:44px}
+#refX{position:absolute;right:2px;top:2px;bottom:2px;width:40px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:16px}
+#refList{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);max-height:340px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;margin:0;padding:4px;list-style:none;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#refList li{padding:10px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+#refList li[aria-selected=true],#refList li:hover{background:var(--or2)}
+#refList li small{color:var(--mute);white-space:nowrap}
+#refList .empty{cursor:default;color:var(--mute)}
+.prof{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--or);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+.prof h2{font:700 32px/1.05 "Barlow Condensed",sans-serif;margin:0 0 12px}
+.prof .stats{margin:0 0 6px}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px 28px;margin-top:14px}
+.pg h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.br{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;font-size:14px;margin:0 0 7px}
+.br .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br .n{font-variant-numeric:tabular-nums;font-weight:600}
+.br .b{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.br .b i{display:block;height:100%;background:var(--or)}
+.pick{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.pick:hover{text-decoration-color:var(--or)}
 .stats{display:flex;flex-wrap:wrap;gap:24px;margin:4px 0 16px}
 .stats b{font:700 30px/1 "Barlow Condensed",sans-serif;display:block}
 .stats span{color:var(--mute);font-size:13px}
@@ -91,7 +111,12 @@ footer{padding:20px 16px 40px;color:var(--mute);font-size:13px}
 </div></header>
 <main><div class="w">
   <div class="tools">
-    <input type="search" id="q" placeholder="Zoek op scheidsrechter, ploeg, reeks of zaal">
+    <div class="cb">
+      <input type="text" id="ref" role="combobox" aria-expanded="false" aria-controls="refList" aria-autocomplete="list" autocomplete="off" placeholder="Kies een scheidsrechter">
+      <button type="button" id="refX" aria-label="Wis scheidsrechter" hidden>✕</button>
+      <ul id="refList" role="listbox" hidden></ul>
+    </div>
+    <input type="search" id="q" placeholder="Zoek ploeg, reeks of zaal">
     <input type="text" id="me" placeholder="Mijn naam (markeren)" style="flex:0 1 200px">
     <div class="seg" role="group" aria-label="Weergave">
       <button id="vM" aria-pressed="true">Per wedstrijd</button>
@@ -103,6 +128,7 @@ footer{padding:20px 16px 40px;color:var(--mute);font-size:13px}
   <div class="prog" id="prog"><i></i></div>
   <div class="msg" id="msg">Kies één of meer regio's en een periode, en klik op Laden.</div>
   <div class="stats" id="stats"></div>
+  <section class="prof" id="prof" hidden></section>
   <div id="out"></div>
 </div></main>
 <footer><div class="w">Data rechtstreeks van vblweb.wisseq.eu (publieke API van Basketbal Vlaanderen). Klik op een ploegnaam om de wedstrijd op de VBL-site te openen, of op een scheidsrechter om op die naam te filteren.</div></footer>
@@ -167,7 +193,37 @@ $('me').value=store.get('me','');
 $('me').oninput=()=>{store.set('me',$('me').value);render()};
 const setView=v=>{view=v;store.set('view',v);$('vM').setAttribute('aria-pressed',v==='M');$('vR').setAttribute('aria-pressed',v==='R');render()};
 $('vM').onclick=()=>setView('M');$('vR').onclick=()=>setView('R');
-$('out').addEventListener('click',e=>{const r=e.target.closest('.ref');if(r){$('q').value=r.textContent;render();window.scrollTo({top:0,behavior:'smooth'})}});
+$('out').addEventListener('click',e=>{const r=e.target.closest('.ref');if(r){pickRef(r.textContent);window.scrollTo({top:0,behavior:'smooth'})}});
+$('prof').addEventListener('click',e=>{const b=e.target.closest('.pick');if(b)pickRef(b.dataset.n)});
+
+let refSel='',act=-1,opts=[];
+function pickRef(n){refSel=n||'';$('ref').value=refSel;$('refX').hidden=!refSel;closeList();render()}
+function closeList(){$('refList').hidden=true;$('ref').setAttribute('aria-expanded','false');act=-1}
+function names(){
+  const c=new Map();
+  for(const m of filtered(true))for(const n of refsOf(m)||[])c.set(n,(c.get(n)||0)+1);
+  return [...c].sort((a,b)=>a[0].localeCompare(b[0],'nl'));
+}
+function showList(){
+  const t=norm($('ref').value.trim()),all=names();
+  opts=t&&t!==norm(refSel)?all.filter(([n])=>norm(n).includes(t)):all;
+  if(act>=opts.length)act=opts.length-1;
+  $('refList').innerHTML=opts.length?opts.map(([n,c],i)=>`<li role="option" id="o${i}" data-i="${i}" aria-selected="${i===act}">${esc(n)}<small>${c} wedstr.</small></li>`).join(''):`<li class="empty">${matches.length?'Geen scheidsrechter gevonden':'Laad eerst wedstrijden'}</li>`;
+  $('refList').hidden=false;$('ref').setAttribute('aria-expanded','true');
+  $('ref').setAttribute('aria-activedescendant',act>=0?'o'+act:'');
+  if(act>=0)$('o'+act)?.scrollIntoView({block:'nearest'});
+}
+$('ref').addEventListener('focus',()=>{$('ref').select();act=-1;showList()});
+$('ref').addEventListener('click',()=>{if($('refList').hidden)showList()});
+$('ref').addEventListener('input',()=>{act=opts.length?0:-1;if(!$('ref').value.trim()&&refSel){refSel='';$('refX').hidden=true;render()}act=0;showList()});
+$('ref').addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if($('refList').hidden){showList();return}act=Math.max(0,Math.min(opts.length-1,act+(e.key==='ArrowDown'?1:-1)));showList()}
+  else if(e.key==='Enter'){e.preventDefault();if(opts[act])pickRef(opts[act][0])}
+  else if(e.key==='Escape'){$('ref').value=refSel;closeList()}
+});
+$('refList').addEventListener('mousedown',e=>{e.preventDefault();const li=e.target.closest('li[data-i]');if(li)pickRef(opts[+li.dataset.i][0])});
+$('ref').addEventListener('blur',()=>{$('ref').value=refSel;closeList()});
+$('refX').onclick=()=>{pickRef('');$('ref').focus()};
 
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function pool(items,n,fn,onStep){let i=0,done=0;const w=async()=>{while(i<items.length){const it=items[i++];try{await fn(it)}catch{}onStep(++done)}};await Promise.all(Array.from({length:n},w))}
@@ -198,10 +254,11 @@ async function load(){
 
 const refsOf=m=>detCache.get(m.guid);
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-function filtered(){
+function filtered(noRef){
   const q=norm($('q').value.trim()),only=$('open').checked;
   return matches.filter(m=>{
     const r=refsOf(m);
+    if(refSel&&!noRef&&!(r||[]).includes(refSel))return false;
     if(only&&!(r&&r.length===0))return false;
     if(!q)return true;
     return norm([m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,(r||[]).join(' ')].join(' ')).includes(q);
@@ -221,6 +278,8 @@ function render(){
   $('stats').innerHTML=all?[
     [all,'wedstrijden'],[names.size,'scheidsrechters'],[open,'zonder ref'],...($('me').value.trim()?[[mine,'voor jou']]:[]),...(list.length!==all?[[list.length,'getoond']]:[])
   ].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join(''):'';
+  renderProf(list);
+  if(!$('refList').hidden)showList();
   if(!all){$('out').innerHTML='';return}
   view==='M'?renderMatches(list):renderRefs(list);
 }
@@ -242,11 +301,43 @@ function renderMatches(list){
 function renderRefs(list){
   const by=new Map();
   for(const m of list)for(const n of refsOf(m)||[]){if(!by.has(n))by.set(n,[]);by.get(n).push(m)}
-  const q=norm($('q').value.trim());
-  let arr=[...by].filter(([n,ms])=>!q||norm(n).includes(q)||ms.length);
-  if(q&&arr.some(([n])=>norm(n).includes(q)))arr=arr.filter(([n])=>norm(n).includes(q));
+  let arr=[...by];
+  if(refSel)arr=arr.filter(([n])=>n===refSel);
   arr.sort((a,b)=>(isMe(b[0])-isMe(a[0]))||a[0].localeCompare(b[0],'nl'));
   $('out').innerHTML=arr.length?`<div class="refs">${arr.map(([n,ms])=>`<div class="rc${isMe(n)?' me':''}"><h3>${esc(n)}<small>${ms.length} wedstrijd${ms.length>1?'en':''}</small></h3><ul>${ms.map(m=>{const co=(refsOf(m)||[]).filter(x=>x!==n);return`<li><b>${esc(dayKey(m).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric'}))} ${esc(time(m))}</b> · <a href="${WEB+encodeURIComponent(m.guid)}" target="_blank" rel="noopener">${esc(m.tTNaam)} – ${esc(m.tUNaam)}</a><br><span class="sm">${esc(m.accNaam)} · ${esc(m.pouleNaam)}${co.length?' · met '+esc(co.join(', ')):''}</span></li>`}).join('')}</ul></div>`).join('')}</div>`:'<p class="msg">Geen scheidsrechters gevonden voor deze filter.</p>';
+}
+
+const reeks=p=>String(p||'').trim().replace(/\s+[A-Z]$/,'').trim();
+const MND=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+function tally(arr){const c=new Map();for(const k of arr)if(k)c.set(k,(c.get(k)||0)+1);return [...c].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'nl'))}
+function bars(title,rows,max=8,pick=false){
+  if(!rows.length)return'';
+  const top=rows[0][1],shown=rows.slice(0,max),rest=rows.slice(max).reduce((s,r)=>s+r[1],0);
+  return`<div><h4>${title}</h4>${shown.map(([k,n])=>`<div class="br"><span class="l">${pick?`<button class="pick" data-n="${esc(k)}">${esc(k)}</button>`:esc(k)}</span><span class="n">${n}</span><span class="b"><i style="width:${100*n/top}%"></i></span></div>`).join('')}${rest?`<p class="sm">+ ${rows.length-max} andere (${rest}×)</p>`:''}</div>`;
+}
+function renderProf(list){
+  const p=$('prof');
+  if(!refSel){p.hidden=true;p.innerHTML='';return}
+  const ms=list.filter(m=>(refsOf(m)||[]).includes(refSel));
+  const played=ms.filter(m=>/\d/.test(m.uitslag||'')).length;
+  const co=tally(ms.flatMap(m=>refsOf(m).filter(x=>x!==refSel)));
+  const solo=ms.filter(m=>refsOf(m).length===1).length;
+  const zalen=tally(ms.map(m=>m.accNaam));
+  const months=tally(ms.map(m=>{const d=dayKey(m);return d.getFullYear()*12+d.getMonth()})).sort((a,b)=>a[0]-b[0]).map(([k,n])=>[MND[k%12]+' '+Math.floor(k/12),n]);
+  const wd=['ma','di','wo','do','vr','za','zo'];
+  const days=tally(ms.map(m=>wd[(dayKey(m).getDay()+6)%7])).sort((a,b)=>wd.indexOf(a[0])-wd.indexOf(b[0]));
+  p.hidden=false;
+  p.innerHTML=`<h2>${esc(refSel)}</h2>
+  <div class="stats">${[[ms.length,'wedstrijden'],[played,'gespeeld'],[ms.length-played,'nog te spelen'],[co.length,'collega\'s'],[zalen.length,'zalen'],...(solo?[[solo,'alleen']]:[])].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+  <div class="pg">
+    ${bars('Per reeks',tally(ms.map(m=>reeks(m.pouleNaam))))}
+    ${bars('Vaakst samen met',co,8,true)}
+    ${bars('Ploegen het vaakst gefloten',tally(ms.flatMap(m=>[m.tTNaam,m.tUNaam])))}
+    ${bars('Zalen',zalen,6)}
+    ${months.length>1?bars('Per maand',months,12):''}
+    ${bars('Per weekdag',days,7)}
+  </div>
+  `;
 }
 
 $('csv').onclick=()=>{

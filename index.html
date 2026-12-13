@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VBL aanduidingen scheidsrechters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f4f1,#14110f);--card:light-dark(#fff,#1e1a17);--ink:light-dark(#1b1613,#f1ebe6);
+--mute:light-dark(#6b625b,#a79d95);--line:light-dark(#e6e0da,#332c27);
+--or:#e8631a;--or2:light-dark(#fff1e8,#3a2215);--navy:light-dark(#14213d,#0c1426);--hi:light-dark(#fff3b0,#4a4010);--warn:light-dark(#b42318,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--navy);color:#fff;padding:22px 16px 18px;border-bottom:6px solid var(--or)}
+.w{max-width:1240px;margin:0 auto}
+h1{font:700 40px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
+header p{margin:0;color:#c9d2e6}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #3b4a6e;background:transparent;color:#fff;border-radius:999px;padding:8px 14px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--or);border-color:var(--or)}
+button,input,select{font:inherit}
+.btn{background:var(--or);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.ghost{background:transparent;border:1px solid #3b4a6e}
+.btn:disabled{opacity:.5;cursor:default}
+.week{display:flex;align-items:center;gap:6px}
+.week input{background:#0f1930;color:#fff;border:1px solid #3b4a6e;border-radius:8px;padding:9px 10px;font-size:16px;color-scheme:dark}
+.wk{font-weight:600;min-width:13em}
+main{padding:16px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.tools input[type=search],.tools input[type=text]{flex:1 1 220px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--card);color:var(--ink);padding:10px 14px;cursor:pointer;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label.ck{display:flex;gap:6px;align-items:center;cursor:pointer}
+.stats{display:flex;flex-wrap:wrap;gap:24px;margin:4px 0 16px}
+.stats b{font:700 30px/1 "Barlow Condensed",sans-serif;display:block}
+.stats span{color:var(--mute);font-size:13px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:12px;display:none}
+.prog i{display:block;height:100%;background:var(--or);width:0;transition:width .2s}
+.msg{color:var(--mute);margin:6px 0 12px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600;background:var(--card);position:sticky;top:0}
+tr.day td{background:var(--or2);font:700 17px "Barlow Condensed",sans-serif;padding:6px 10px}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+.teams a{color:inherit;text-decoration:none;font-weight:600}.teams a:hover{text-decoration:underline}
+.sm{color:var(--mute);font-size:13px}
+.ref{display:inline-block;background:var(--or2);border-radius:6px;padding:2px 8px;margin:1px 4px 1px 0;white-space:nowrap;cursor:pointer}
+.ref.me{background:var(--hi);font-weight:600}
+.none{color:var(--warn);font-size:13px}
+.res{font-variant-numeric:tabular-nums;white-space:nowrap}
+.refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rc.me{border-color:var(--or);box-shadow:0 0 0 2px var(--or) inset}
+.rc h3{margin:0 0 6px;font:700 20px/1.1 "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.rc h3 small{font:500 13px Inter,sans-serif;color:var(--mute)}
+.rc ul{list-style:none;margin:0;padding:0}
+.rc li{padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.rc li a{color:inherit}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+footer{padding:20px 16px 40px;color:var(--mute);font-size:13px}
+@media(max-width:600px){h1{font-size:32px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack tr.day{padding:0}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--mute)}.stack tr.day td{padding-inline-start:10px}.stack tr.day td::before{content:none}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <h1>Aanduidingen scheidsrechters</h1>
+  <p>Alle wedstrijden van Basketbal Vlaanderen met de aangeduide refs, per week en per provincie.</p>
+  <div class="bar"><div class="chips" id="regios"></div></div>
+  <div class="bar">
+    <div class="week">
+      <button class="btn ghost" id="prev" aria-label="Vorige week">◀</button>
+      <input type="date" id="dt" aria-label="Kies een dag in de week">
+      <button class="btn ghost" id="next" aria-label="Volgende week">▶</button>
+      <span class="wk" id="wk"></span>
+    </div>
+    <button class="btn" id="load">Laden</button>
+  </div>
+</div></header>
+<main><div class="w">
+  <div class="tools">
+    <input type="search" id="q" placeholder="Zoek op scheidsrechter, ploeg, reeks of zaal">
+    <input type="text" id="me" placeholder="Mijn naam (markeren)" style="flex:0 1 200px">
+    <div class="seg" role="group" aria-label="Weergave">
+      <button id="vM" aria-pressed="true">Per wedstrijd</button>
+      <button id="vR" aria-pressed="false">Per scheidsrechter</button>
+    </div>
+    <label class="ck"><input type="checkbox" id="open"> Alleen zonder ref</label>
+    <button class="btn ghost" id="csv" style="color:var(--ink);border-color:var(--line)">CSV</button>
+  </div>
+  <div class="prog" id="prog"><i></i></div>
+  <div class="msg" id="msg">Kies één of meer regio's en een week, en klik op Laden.</div>
+  <div class="stats" id="stats"></div>
+  <div id="out"></div>
+</div></main>
+<footer><div class="w">Data rechtstreeks van vblweb.wisseq.eu (publieke API van Basketbal Vlaanderen). Klik op een ploegnaam om de wedstrijd op de VBL-site te openen, of op een scheidsrechter om op die naam te filteren.</div></footer>
+
+<script>
+{
+const API='https://vblCB.wisseq.eu/VBLCB_WebService/data';
+const WEB='https://vblweb.wisseq.eu/Home/MatchDetail?wedguid=';
+const REG=[['BVBL9180','Nationaal'],['BVBL9100','Landelijk'],['BVBL9110','Antwerpen'],['BVBL9120','Limburg'],['BVBL9130','Oost-Vlaanderen'],['BVBL9140','Vlaams-Brabant'],['BVBL9150','West-Vlaanderen'],['BVBL9160','R-Bab'],['BVBL9170','Jeugd']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('vbl_'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('vbl_'+k,JSON.stringify(v))}catch{}}};
+
+let sel=new Set(store.get('regios',['BVBL9110']));
+let view=store.get('view','M');
+let matches=[];
+const detCache=new Map();
+
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+let wkStart=monday(new Date());
+const fmtD=d=>d.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'});
+function showWeek(){
+  const e=new Date(wkStart);e.setDate(e.getDate()+6);
+  $('dt').value=ymd(wkStart);
+  $('wk').textContent=`${wkStart.toLocaleDateString('nl-BE',{day:'numeric',month:'short'})} – ${e.toLocaleDateString('nl-BE',{day:'numeric',month:'short',year:'numeric'})}`;
+}
+
+$('regios').innerHTML=REG.map(([id,n])=>`<button class="chip" data-id="${id}" aria-pressed="${sel.has(id)}">${n}</button>`).join('');
+$('regios').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id));store.set('regios',[...sel])});
+$('prev').onclick=()=>{wkStart.setDate(wkStart.getDate()-7);showWeek();load()};
+$('next').onclick=()=>{wkStart.setDate(wkStart.getDate()+7);showWeek();load()};
+$('dt').onchange=()=>{if(!$('dt').value)return;const [y,m,d]=$('dt').value.split('-').map(Number);wkStart=monday(new Date(y,m-1,d));showWeek();load()};
+$('load').onclick=()=>load();
+$('q').oninput=render;
+$('open').onchange=render;
+$('me').value=store.get('me','');
+$('me').oninput=()=>{store.set('me',$('me').value);render()};
+const setView=v=>{view=v;store.set('view',v);$('vM').setAttribute('aria-pressed',v==='M');$('vR').setAttribute('aria-pressed',v==='R');render()};
+$('vM').onclick=()=>setView('M');$('vR').onclick=()=>setView('R');
+$('out').addEventListener('click',e=>{const r=e.target.closest('.ref');if(r){$('q').value=r.textContent;render();window.scrollTo({top:0,behavior:'smooth'})}});
+
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+async function pool(items,n,fn,onStep){let i=0,done=0;const w=async()=>{while(i<items.length){const it=items[i++];try{await fn(it)}catch{}onStep(++done)}};await Promise.all(Array.from({length:n},w))}
+
+let runId=0;
+async function load(){
+  if(!sel.size){$('msg').textContent='Kies minstens één regio.';return}
+  const my=++runId;
+  const s=wkStart.getTime(),e=s+7*864e5-1;
+  $('load').disabled=true;$('msg').textContent='Wedstrijden ophalen…';$('prog').style.display='block';$('prog').firstChild.style.width='0';
+  try{
+    const lists=await Promise.all([...sel].map(r=>getJSON(`${API}/MatchesByRegioPeriode?curRegio=${r}&dtStart=${s}&dtEnd=${e}`).then(l=>l.map(m=>({...m,regio:r}))).catch(()=>[])));
+    const seen=new Set();matches=lists.flat().filter(m=>!seen.has(m.guid)&&seen.add(m.guid));
+    matches.sort((a,b)=>a.jsDTCode-b.jsDTCode||a.accNaam.localeCompare(b.accNaam));
+    const todo=matches.filter(m=>!detCache.has(m.guid));
+    render();
+    await pool(todo,8,async m=>{const d=await getJSON(`${API}/MatchByWedGuid?issguid=${encodeURIComponent(m.guid)}`);detCache.set(m.guid,d[0]?.wedOff||[])},n=>{
+      if(my!==runId)return;
+      $('prog').firstChild.style.width=(100*n/todo.length)+'%';
+      $('msg').textContent=`Scheidsrechters ophalen… ${n}/${todo.length}`;
+      if(n%15===0||n===todo.length)render();
+    });
+    if(my!==runId)return;
+    $('msg').textContent=matches.length?`Bijgewerkt om ${new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}.`:'Geen wedstrijden gevonden in deze week en regio.';
+  }catch(err){$('msg').textContent='Ophalen mislukt: '+err.message}
+  finally{if(my===runId){$('load').disabled=false;$('prog').style.display='none';render()}}
+}
+
+const refsOf=m=>detCache.get(m.guid);
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function filtered(){
+  const q=norm($('q').value.trim()),only=$('open').checked;
+  return matches.filter(m=>{
+    const r=refsOf(m);
+    if(only&&!(r&&r.length===0))return false;
+    if(!q)return true;
+    return norm([m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,(r||[]).join(' ')].join(' ')).includes(q);
+  });
+}
+const isMe=n=>{const me=norm($('me').value.trim());return me&&norm(n).includes(me)};
+const time=m=>(m.beginTijd||'').replace('.',':');
+const dayKey=m=>{const [d,mo,y]=m.datumString.split('-').map(Number);return new Date(y,mo-1,d)};
+const refHTML=m=>{const r=refsOf(m);if(!r)return'<span class="sm">…</span>';if(!r.length)return'<span class="none">nog niet aangeduid</span>';return r.map(n=>`<span class="ref${isMe(n)?' me':''}" title="Filter op deze naam">${esc(n)}</span>`).join('')};
+const regName=id=>(REG.find(r=>r[0]===id)||[,''])[1];
+
+function render(){
+  const list=filtered();
+  const all=matches.length,known=matches.filter(refsOf),open=known.filter(m=>!refsOf(m).length).length;
+  const names=new Set(known.flatMap(refsOf));
+  const mine=known.filter(m=>refsOf(m).some(isMe)).length;
+  $('stats').innerHTML=all?[
+    [all,'wedstrijden'],[names.size,'scheidsrechters'],[open,'zonder ref'],...($('me').value.trim()?[[mine,'voor jou']]:[]),...(list.length!==all?[[list.length,'getoond']]:[])
+  ].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join(''):'';
+  if(!all){$('out').innerHTML='';return}
+  view==='M'?renderMatches(list):renderRefs(list);
+}
+
+function renderMatches(list){
+  let last='',rows='';
+  for(const m of list){
+    if(m.datumString!==last){last=m.datumString;rows+=`<tr class="day"><td colspan="6">${esc(fmtD(dayKey(m)))}</td></tr>`}
+    rows+=`<tr><td class="t">${esc(time(m))}</td>
+      <td class="teams"><a href="${WEB+encodeURIComponent(m.guid)}" target="_blank" rel="noopener">${esc(m.tTNaam)} – ${esc(m.tUNaam)}</a></td>
+      <td class="sm">${esc(m.pouleNaam)}${sel.size>1?'<br>'+esc(regName(m.regio)):''}</td>
+      <td class="sm">${esc(m.accNaam)}</td>
+      <td>${refHTML(m)}</td>
+      <td class="res">${esc((m.uitslag||'').trim())}</td></tr>`;
+  }
+  $('out').innerHTML=list.length?`<table class="stack"><thead><tr><th>Uur</th><th>Wedstrijd</th><th>Reeks</th><th>Zaal</th><th>Scheidsrechters</th><th>Uitslag</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="msg">Geen wedstrijden voor deze filter.</p>';
+}
+
+function renderRefs(list){
+  const by=new Map();
+  for(const m of list)for(const n of refsOf(m)||[]){if(!by.has(n))by.set(n,[]);by.get(n).push(m)}
+  const q=norm($('q').value.trim());
+  let arr=[...by].filter(([n,ms])=>!q||norm(n).includes(q)||ms.length);
+  if(q&&arr.some(([n])=>norm(n).includes(q)))arr=arr.filter(([n])=>norm(n).includes(q));
+  arr.sort((a,b)=>(isMe(b[0])-isMe(a[0]))||a[0].localeCompare(b[0],'nl'));
+  $('out').innerHTML=arr.length?`<div class="refs">${arr.map(([n,ms])=>`<div class="rc${isMe(n)?' me':''}"><h3>${esc(n)}<small>${ms.length} wedstrijd${ms.length>1?'en':''}</small></h3><ul>${ms.map(m=>{const co=(refsOf(m)||[]).filter(x=>x!==n);return`<li><b>${esc(dayKey(m).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric'}))} ${esc(time(m))}</b> · <a href="${WEB+encodeURIComponent(m.guid)}" target="_blank" rel="noopener">${esc(m.tTNaam)} – ${esc(m.tUNaam)}</a><br><span class="sm">${esc(m.accNaam)} · ${esc(m.pouleNaam)}${co.length?' · met '+esc(co.join(', ')):''}</span></li>`}).join('')}</ul></div>`).join('')}</div>`:'<p class="msg">Geen scheidsrechters gevonden voor deze filter.</p>';
+}
+
+$('csv').onclick=()=>{
+  const rows=[['Datum','Uur','Thuis','Uit','Reeks','Zaal','Scheidsrechter 1','Scheidsrechter 2','Scheidsrechter 3','Uitslag','Link']];
+  for(const m of filtered()){const r=refsOf(m)||[];rows.push([m.datumString,time(m),m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,r[0]||'',r[1]||'',r[2]||'',(m.uitslag||'').trim(),WEB+m.guid])}
+  const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`aanduidingen_${ymd(wkStart)}.csv`;a.click();
+};
+
+setView(view);showWeek();load();
+}
+</script>
+</body>
+</html>

@@ -145,7 +145,17 @@ const store={get(k,d){try{const v=localStorage.getItem('vbl_'+k);return v==null?
 let sel=new Set(store.get('regios',['BVBL9110']));
 let view=store.get('view','M');
 let matches=[];
+const CK='vbl_det1',HOUR=36e5;
 const detCache=new Map();
+try{for(const [g,[r,t,d]] of Object.entries(JSON.parse(localStorage.getItem(CK)||'{}')))detCache.set(g,{r,t,d})}catch{}
+let saveT;
+function saveCache(){clearTimeout(saveT);saveT=setTimeout(()=>{
+  const o={},old=Date.now()-400*24*HOUR;
+  for(const [g,c] of detCache)if(c.d>old)o[g]=[c.r,c.t,c.d];
+  try{localStorage.setItem(CK,JSON.stringify(o))}catch{}
+},800)}
+// gespeelde wedstrijd die na aanvang is opgehaald: blijft geldig; anders max 1 uur oud (Laden = altijd vernieuwen)
+const fresh=(m,force)=>{const c=detCache.get(m.guid);if(!c)return false;if(m.jsDTCode<Date.now()-6*HOUR&&c.t>m.jsDTCode)return true;return!force&&Date.now()-c.t<HOUR};
 
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
@@ -186,7 +196,7 @@ $('prev').onclick=()=>shift(-1);
 $('next').onclick=()=>shift(1);
 $('dt').onchange=setRange;$('dt2').onchange=setRange;
 $('presets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;preset=b.dataset.p;store.set('preset',preset);applyPreset(preset);showWeek();load()});
-$('load').onclick=()=>load();
+$('load').onclick=()=>load(true);
 $('q').oninput=render;
 $('open').onchange=render;
 $('me').value=store.get('me','');
@@ -228,8 +238,8 @@ $('refX').onclick=()=>{pickRef('');$('ref').focus()};
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function pool(items,n,fn,onStep){let i=0,done=0;const w=async()=>{while(i<items.length){const it=items[i++];try{await fn(it)}catch{}onStep(++done)}};await Promise.all(Array.from({length:n},w))}
 
-let runId=0;
-async function load(){
+let runId=0,lastR=0;
+async function load(force){
   if(!sel.size){$('msg').textContent='Kies minstens één regio.';return}
   const my=++runId;
   const s=wkStart.getTime(),e=addD(wkEnd,1).getTime()-1;
@@ -238,21 +248,22 @@ async function load(){
     const lists=await Promise.all([...sel].map(r=>getJSON(`${API}/MatchesByRegioPeriode?curRegio=${r}&dtStart=${s}&dtEnd=${e}`).then(l=>l.map(m=>({...m,regio:r}))).catch(()=>[])));
     const seen=new Set();matches=lists.flat().filter(m=>!seen.has(m.guid)&&seen.add(m.guid));
     matches.sort((a,b)=>a.jsDTCode-b.jsDTCode||a.accNaam.localeCompare(b.accNaam));
-    const todo=matches.filter(m=>!detCache.has(m.guid));
+    const todo=matches.filter(m=>!fresh(m,force));
     render();
-    await pool(todo,8,async m=>{if(my!==runId)return;const d=await getJSON(`${API}/MatchByWedGuid?issguid=${encodeURIComponent(m.guid)}`);detCache.set(m.guid,d[0]?.wedOff||[])},n=>{
+    await pool(todo,8,async m=>{if(my!==runId)return;const d=await getJSON(`${API}/MatchByWedGuid?issguid=${encodeURIComponent(m.guid)}`);detCache.set(m.guid,{r:d[0]?.wedOff||[],t:Date.now(),d:m.jsDTCode});if(detCache.size%200===0)saveCache()},n=>{
       if(my!==runId)return;
       $('prog').firstChild.style.width=(100*n/todo.length)+'%';
       $('msg').textContent=`Scheidsrechters ophalen… ${n}/${todo.length}`;
-      if(n%15===0||n===todo.length)render();
+      const now=Date.now();if(now-lastR>1200||n===todo.length){lastR=now;render()}
     });
+    saveCache();
     if(my!==runId)return;
-    $('msg').textContent=matches.length?`Bijgewerkt om ${new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}.`:'Geen wedstrijden gevonden in deze periode en regio.';
+    $('msg').textContent=matches.length?`${todo.length<matches.length?(matches.length-todo.length)+' uit geheugen, '+todo.length+' opgehaald · ':''}Bijgewerkt om ${new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}.`:'Geen wedstrijden gevonden in deze periode en regio.';
   }catch(err){$('msg').textContent='Ophalen mislukt: '+err.message}
   finally{if(my===runId){$('load').disabled=false;$('prog').style.display='none';render()}}
 }
 
-const refsOf=m=>detCache.get(m.guid);
+const refsOf=m=>detCache.get(m.guid)?.r;
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function filtered(noRef){
   const q=norm($('q').value.trim()),only=$('open').checked;
@@ -284,7 +295,9 @@ function render(){
   view==='M'?renderMatches(list):renderRefs(list);
 }
 
-function renderMatches(list){
+let showAll=false;
+function renderMatches(all){
+  const CAP=600,list=showAll?all:all.slice(0,CAP);
   let last='',rows='';
   for(const m of list){
     if(m.datumString!==last){last=m.datumString;rows+=`<tr class="day"><td colspan="6">${esc(fmtD(dayKey(m)))}</td></tr>`}
@@ -295,7 +308,8 @@ function renderMatches(list){
       <td>${refHTML(m)}</td>
       <td class="res">${esc((m.uitslag||'').trim())}</td></tr>`;
   }
-  $('out').innerHTML=list.length?`<table class="stack"><thead><tr><th>Uur</th><th>Wedstrijd</th><th>Reeks</th><th>Zaal</th><th>Scheidsrechters</th><th>Uitslag</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="msg">Geen wedstrijden voor deze filter.</p>';
+  $('out').innerHTML=list.length?`<table class="stack"><thead><tr><th>Uur</th><th>Wedstrijd</th><th>Reeks</th><th>Zaal</th><th>Scheidsrechters</th><th>Uitslag</th></tr></thead><tbody>${rows}</tbody></table>${all.length>list.length?`<p class="msg">De eerste ${CAP} van ${all.length} wedstrijden worden getoond. <button class="btn" id="more">Toon alle</button></p>`:''}`:'<p class="msg">Geen wedstrijden voor deze filter.</p>';
+  const mb=$('more');if(mb)mb.onclick=()=>{showAll=true;render()};
 }
 
 function renderRefs(list){

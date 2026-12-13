@@ -25,7 +25,7 @@ button,input,select{font:inherit}
 .btn{background:var(--or);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;min-height:44px}
 .btn.ghost{background:transparent;border:1px solid #3b4a6e}
 .btn:disabled{opacity:.5;cursor:default}
-.week{display:flex;align-items:center;gap:6px}
+.week{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .week input{background:#0f1930;color:#fff;border:1px solid #3b4a6e;border-radius:8px;padding:9px 10px;font-size:16px;color-scheme:dark}
 .wk{font-weight:600;min-width:13em}
 main{padding:16px}
@@ -68,16 +68,25 @@ footer{padding:20px 16px 40px;color:var(--mute);font-size:13px}
 <body>
 <header><div class="w">
   <h1>Aanduidingen scheidsrechters</h1>
-  <p>Alle wedstrijden van Basketbal Vlaanderen met de aangeduide refs, per week en per provincie.</p>
+  <p>Alle wedstrijden van Basketbal Vlaanderen met de aangeduide refs, per periode en per provincie.</p>
   <div class="bar"><div class="chips" id="regios"></div></div>
   <div class="bar">
     <div class="week">
-      <button class="btn ghost" id="prev" aria-label="Vorige week">◀</button>
-      <input type="date" id="dt" aria-label="Kies een dag in de week">
-      <button class="btn ghost" id="next" aria-label="Volgende week">▶</button>
-      <span class="wk" id="wk"></span>
+      <button class="btn ghost" id="prev" aria-label="Vorige periode">◀</button>
+      <span>Van</span><input type="date" id="dt" aria-label="Van">
+      <span>tot</span>
+      <input type="date" id="dt2" aria-label="Tot en met">
+      <button class="btn ghost" id="next" aria-label="Volgende periode">▶</button>
     </div>
     <button class="btn" id="load">Laden</button>
+  </div>
+  <div class="bar chips" id="presets">
+    <button class="chip" data-p="w1">Deze week</button>
+    <button class="chip" data-p="w2">2 weken</button>
+    <button class="chip" data-p="w4">4 weken</button>
+    <button class="chip" data-p="m1">Deze maand</button>
+    <button class="chip" data-p="m3">3 maanden</button>
+    <span class="wk" id="wk"></span>
   </div>
 </div></header>
 <main><div class="w">
@@ -92,7 +101,7 @@ footer{padding:20px 16px 40px;color:var(--mute);font-size:13px}
     <button class="btn ghost" id="csv" style="color:var(--ink);border-color:var(--line)">CSV</button>
   </div>
   <div class="prog" id="prog"><i></i></div>
-  <div class="msg" id="msg">Kies één of meer regio's en een week, en klik op Laden.</div>
+  <div class="msg" id="msg">Kies één of meer regio's en een periode, en klik op Laden.</div>
   <div class="stats" id="stats"></div>
   <div id="out"></div>
 </div></main>
@@ -114,19 +123,43 @@ const detCache=new Map();
 
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
-let wkStart=monday(new Date());
-const fmtD=d=>d.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'});
-function showWeek(){
-  const e=new Date(wkStart);e.setDate(e.getDate()+6);
-  $('dt').value=ymd(wkStart);
-  $('wk').textContent=`${wkStart.toLocaleDateString('nl-BE',{day:'numeric',month:'short'})} – ${e.toLocaleDateString('nl-BE',{day:'numeric',month:'short',year:'numeric'})}`;
+const MAXD=184;
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const parse=v=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d)};
+const days=(a,b)=>Math.round((b-a)/864e5)+1;
+let wkStart=monday(new Date()),wkEnd=addD(wkStart,6),preset=store.get('preset','w1');
+const fmtD=d=>d.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});
+function applyPreset(p){
+  const t=new Date();t.setHours(0,0,0,0);
+  if(p[0]==='w'){wkStart=monday(t);wkEnd=addD(wkStart,7*+p.slice(1)-1)}
+  else{wkStart=new Date(t.getFullYear(),t.getMonth(),1);wkEnd=new Date(t.getFullYear(),t.getMonth()+ +p.slice(1),0)}
 }
+function showWeek(){
+  $('dt').value=ymd(wkStart);$('dt2').value=ymd(wkEnd);
+  const n=days(wkStart,wkEnd);
+  $('wk').textContent=`${n} dag${n>1?'en':''}`;
+  for(const b of $('presets').querySelectorAll('.chip'))b.setAttribute('aria-pressed',b.dataset.p===preset);
+}
+function shift(dir){
+  if(preset&&preset[0]==='m'){const k=+preset.slice(1)*dir;wkStart=new Date(wkStart.getFullYear(),wkStart.getMonth()+k,1);wkEnd=new Date(wkStart.getFullYear(),wkStart.getMonth()+ +preset.slice(1),0)}
+  else{const n=days(wkStart,wkEnd)*dir;wkStart=addD(wkStart,n);wkEnd=addD(wkEnd,n)}
+  showWeek();load();
+}
+function setRange(){
+  if(!$('dt').value||!$('dt2').value)return;
+  let a=parse($('dt').value),b=parse($('dt2').value);
+  if(b<a)[a,b]=[b,a];
+  if(days(a,b)>MAXD)b=addD(a,MAXD-1);
+  wkStart=a;wkEnd=b;preset='';store.set('preset','');showWeek();load();
+}
+if(preset)applyPreset(preset);
 
 $('regios').innerHTML=REG.map(([id,n])=>`<button class="chip" data-id="${id}" aria-pressed="${sel.has(id)}">${n}</button>`).join('');
 $('regios').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id));store.set('regios',[...sel])});
-$('prev').onclick=()=>{wkStart.setDate(wkStart.getDate()-7);showWeek();load()};
-$('next').onclick=()=>{wkStart.setDate(wkStart.getDate()+7);showWeek();load()};
-$('dt').onchange=()=>{if(!$('dt').value)return;const [y,m,d]=$('dt').value.split('-').map(Number);wkStart=monday(new Date(y,m-1,d));showWeek();load()};
+$('prev').onclick=()=>shift(-1);
+$('next').onclick=()=>shift(1);
+$('dt').onchange=setRange;$('dt2').onchange=setRange;
+$('presets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;preset=b.dataset.p;store.set('preset',preset);applyPreset(preset);showWeek();load()});
 $('load').onclick=()=>load();
 $('q').oninput=render;
 $('open').onchange=render;
@@ -143,7 +176,7 @@ let runId=0;
 async function load(){
   if(!sel.size){$('msg').textContent='Kies minstens één regio.';return}
   const my=++runId;
-  const s=wkStart.getTime(),e=s+7*864e5-1;
+  const s=wkStart.getTime(),e=addD(wkEnd,1).getTime()-1;
   $('load').disabled=true;$('msg').textContent='Wedstrijden ophalen…';$('prog').style.display='block';$('prog').firstChild.style.width='0';
   try{
     const lists=await Promise.all([...sel].map(r=>getJSON(`${API}/MatchesByRegioPeriode?curRegio=${r}&dtStart=${s}&dtEnd=${e}`).then(l=>l.map(m=>({...m,regio:r}))).catch(()=>[])));
@@ -151,14 +184,14 @@ async function load(){
     matches.sort((a,b)=>a.jsDTCode-b.jsDTCode||a.accNaam.localeCompare(b.accNaam));
     const todo=matches.filter(m=>!detCache.has(m.guid));
     render();
-    await pool(todo,8,async m=>{const d=await getJSON(`${API}/MatchByWedGuid?issguid=${encodeURIComponent(m.guid)}`);detCache.set(m.guid,d[0]?.wedOff||[])},n=>{
+    await pool(todo,8,async m=>{if(my!==runId)return;const d=await getJSON(`${API}/MatchByWedGuid?issguid=${encodeURIComponent(m.guid)}`);detCache.set(m.guid,d[0]?.wedOff||[])},n=>{
       if(my!==runId)return;
       $('prog').firstChild.style.width=(100*n/todo.length)+'%';
       $('msg').textContent=`Scheidsrechters ophalen… ${n}/${todo.length}`;
       if(n%15===0||n===todo.length)render();
     });
     if(my!==runId)return;
-    $('msg').textContent=matches.length?`Bijgewerkt om ${new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}.`:'Geen wedstrijden gevonden in deze week en regio.';
+    $('msg').textContent=matches.length?`Bijgewerkt om ${new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}.`:'Geen wedstrijden gevonden in deze periode en regio.';
   }catch(err){$('msg').textContent='Ophalen mislukt: '+err.message}
   finally{if(my===runId){$('load').disabled=false;$('prog').style.display='none';render()}}
 }
@@ -220,7 +253,7 @@ $('csv').onclick=()=>{
   const rows=[['Datum','Uur','Thuis','Uit','Reeks','Zaal','Scheidsrechter 1','Scheidsrechter 2','Scheidsrechter 3','Uitslag','Link']];
   for(const m of filtered()){const r=refsOf(m)||[];rows.push([m.datumString,time(m),m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,r[0]||'',r[1]||'',r[2]||'',(m.uitslag||'').trim(),WEB+m.guid])}
   const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`aanduidingen_${ymd(wkStart)}.csv`;a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`aanduidingen_${ymd(wkStart)}_${ymd(wkEnd)}.csv`;a.click();
 };
 
 setView(view);showWeek();load();

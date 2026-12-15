@@ -43,7 +43,10 @@ main{padding:16px}
 #refList li small{color:var(--mute);white-space:nowrap}
 #refList .empty{cursor:default;color:var(--mute)}
 .prof{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--or);border-radius:10px;padding:16px 18px;margin-bottom:18px}
-.prof h2{font:700 32px/1.05 "Barlow Condensed",sans-serif;margin:0 0 12px}
+.prof h2{font:700 32px/1.05 "Barlow Condensed",sans-serif;margin:0}
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.prof .prog{margin:6px 0 12px}
+.prof p.sm{margin:0 0 12px}
 .prof .stats{margin:0 0 6px}
 .pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px 28px;margin-top:14px}
 .pg h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
@@ -332,10 +335,43 @@ function bars(title,rows,max=8,pick=false){
   const top=rows[0][1],shown=rows.slice(0,max),rest=rows.slice(max).reduce((s,r)=>s+r[1],0);
   return`<div><h4>${title}</h4>${shown.map(([k,n])=>`<div class="br"><span class="l">${pick?`<button class="pick" data-n="${esc(k)}">${esc(k)}</button>`:esc(k)}</span><span class="n">${n}</span><span class="b"><i style="width:${100*n/top}%"></i></span></div>`).join('')}${rest?`<p class="sm">+ ${rows.length-max} andere (${rest}×)</p>`:''}</div>`;
 }
+let scope=store.get('scope','P');
+const season={key:'',matches:[],done:0,total:0,loading:false,err:''};
+function seasonRange(){
+  const t=new Date();t.setHours(0,0,0,0);
+  const y=t.getMonth()>=7?t.getFullYear():t.getFullYear()-1;
+  const a=new Date(y,7,1),end=new Date(y+1,5,30),lim=addD(t,42);
+  return [a,lim<end?lim:end,y];
+}
+async function loadSeason(){
+  const [a,b,y]=seasonRange(),key=[...sel].sort().join()+'|'+ymd(a)+'|'+ymd(b);
+  if(season.key===key)return;
+  Object.assign(season,{key,matches:[],done:0,total:0,loading:true,err:''});
+  renderProf(filtered());
+  try{
+    const e=addD(b,1).getTime()-1;
+    const lists=await Promise.all([...sel].map(r=>getJSON(`${API}/MatchesByRegioPeriode?curRegio=${r}&dtStart=${a.getTime()}&dtEnd=${e}`).then(l=>l.map(m=>({...m,regio:r})))));
+    if(season.key!==key)return;
+    const seen=new Set();season.matches=lists.flat().filter(m=>!seen.has(m.guid)&&seen.add(m.guid));
+    const todo=season.matches.filter(m=>!fresh(m));
+    season.total=todo.length;let lr=0;
+    await pool(todo,8,async m=>{if(season.key!==key)return;const d=await getJSON(`${API}/MatchByWedGuid?issguid=${encodeURIComponent(m.guid)}`);detCache.set(m.guid,{r:d[0]?.wedOff||[],t:Date.now(),d:m.jsDTCode});if(detCache.size%200===0)saveCache()},n=>{
+      if(season.key!==key)return;season.done=n;
+      const now=Date.now();if(now-lr>1000||n===todo.length){lr=now;if(scope==='S')renderProf(filtered())}
+    });
+    saveCache();
+  }catch(err){season.err='Seizoen ophalen mislukt: '+err.message}
+  if(season.key===key){season.loading=false;renderProf(filtered())}
+}
+$('prof').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(!b)return;scope=b.dataset.scope;store.set('scope',scope);if(season.err)season.key='';renderProf(filtered())});
+
 function renderProf(list){
   const p=$('prof');
   if(!refSel){p.hidden=true;p.innerHTML='';return}
-  const ms=list.filter(m=>(refsOf(m)||[]).includes(refSel));
+  const [sa,sb,sy]=seasonRange();
+  if(scope==='S')loadSeason();
+  const src=scope==='S'?season.matches:list;
+  const ms=src.filter(m=>(refsOf(m)||[]).includes(refSel));
   const played=ms.filter(m=>/\d/.test(m.uitslag||'')).length;
   const co=tally(ms.flatMap(m=>refsOf(m).filter(x=>x!==refSel)));
   const solo=ms.filter(m=>refsOf(m).length===1).length;
@@ -343,8 +379,15 @@ function renderProf(list){
   const months=tally(ms.map(m=>{const d=dayKey(m);return d.getFullYear()*12+d.getMonth()})).sort((a,b)=>a[0]-b[0]).map(([k,n])=>[MND[k%12]+' '+Math.floor(k/12),n]);
   const wd=['ma','di','wo','do','vr','za','zo'];
   const days=tally(ms.map(m=>wd[(dayKey(m).getDay()+6)%7])).sort((a,b)=>wd.indexOf(a[0])-wd.indexOf(b[0]));
+  const regs=[...sel].map(regName).join(', ');
+  const note=scope==='S'
+    ?(season.err?`<p class="none">${esc(season.err)}</p>`
+      :season.loading?`<p class="sm">Seizoen ${sy}-${String(sy+1).slice(2)} ophalen… ${season.total?`${season.done}/${season.total}`:''}</p><div class="prog" style="display:block"><i style="width:${season.total?100*season.done/season.total:3}%"></i></div>`
+      :`<p class="sm">Seizoen ${sy}-${String(sy+1).slice(2)}: ${sa.toLocaleDateString('nl-BE')} tot ${sb.toLocaleDateString('nl-BE')} · regio's: ${esc(regs)}. Aanduidingen verder vooruit zijn nog niet bekend.</p>`)
+    :`<p class="sm">Gekozen periode: ${wkStart.toLocaleDateString('nl-BE')} tot ${wkEnd.toLocaleDateString('nl-BE')}.</p>`;
   p.hidden=false;
-  p.innerHTML=`<h2>${esc(refSel)}</h2>
+  p.innerHTML=`<div class="ph"><h2>${esc(refSel)}</h2><div class="seg" role="group" aria-label="Statistieken voor"><button data-scope="P" aria-pressed="${scope==='P'}">Periode</button><button data-scope="S" aria-pressed="${scope==='S'}">Seizoen ${sy}-${String(sy+1).slice(2)}</button></div></div>
+  ${note}
   <div class="stats">${[[ms.length,'wedstrijden'],[played,'gespeeld'],[ms.length-played,'nog te spelen'],[co.length,'collega\'s'],[zalen.length,'zalen'],...(solo?[[solo,'alleen']]:[])].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
   <div class="pg">
     ${bars('Per reeks',tally(ms.map(m=>reeks(m.pouleNaam))))}

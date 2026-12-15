@@ -349,7 +349,6 @@ function renderProf(list){
   <div class="pg">
     ${bars('Per reeks',tally(ms.map(m=>reeks(m.pouleNaam))))}
     ${bars('Vaakst samen met',co,8,true)}
-    ${bars('Ploegen het vaakst gefloten',tally(ms.flatMap(m=>[m.tTNaam,m.tUNaam])))}
     ${bars('Zalen',zalen,6)}
     ${months.length>1?bars('Per maand',months,12):''}
     ${bars('Per weekdag',days,7)}

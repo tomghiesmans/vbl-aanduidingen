@@ -211,7 +211,7 @@ $('me').value=store.get('me','');
 $('me').oninput=()=>{store.set('me',$('me').value);render()};
 const setView=v=>{view=v;store.set('view',v);$('vM').setAttribute('aria-pressed',v==='M');$('vR').setAttribute('aria-pressed',v==='R');render()};
 $('vM').onclick=()=>setView('M');$('vR').onclick=()=>setView('R');
-$('out').addEventListener('click',e=>{const r=e.target.closest('.ref');if(r){pickRef(r.textContent);window.scrollTo({top:0,behavior:'smooth'})}});
+$('out').addEventListener('click',e=>{const c=e.target.closest('[data-card]');if(c){const n=c.dataset.card;openC.has(n)?openC.delete(n):openC.add(n);render();return}const r=e.target.closest('.ref');if(r){pickRef(r.textContent);window.scrollTo({top:0,behavior:'smooth'})}});
 $('prof').addEventListener('click',e=>{const b=e.target.closest('.pick');if(b)pickRef(b.dataset.n)});
 
 let refSel='',act=-1,opts=[],onlyOpen=false;
@@ -321,13 +321,14 @@ function renderMatches(all){
   const mb=$('more');if(mb)mb.onclick=()=>{showAll=true;render()};
 }
 
+const openC=new Set(),CMAX=5;
 function renderRefs(list){
   const by=new Map();
   for(const m of list)for(const n of refsOf(m)||[]){if(!by.has(n))by.set(n,[]);by.get(n).push(m)}
   let arr=[...by];
   if(refSel)arr=arr.filter(([n])=>n===refSel);
   arr.sort((a,b)=>(isMe(b[0])-isMe(a[0]))||a[0].localeCompare(b[0],'nl'));
-  $('out').innerHTML=arr.length?`<div class="refs">${arr.map(([n,ms])=>`<div class="rc${isMe(n)?' me':''}"><h3>${esc(n)}<small>${ms.length} wedstrijd${ms.length>1?'en':''}</small></h3><ul>${ms.map(m=>{const co=(refsOf(m)||[]).filter(x=>x!==n);return`<li><b>${esc(dayKey(m).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric'}))} ${esc(time(m))}</b> · <a href="${WEB+encodeURIComponent(m.guid)}" target="_blank" rel="noopener">${esc(m.tTNaam)} – ${esc(m.tUNaam)}</a><br><span class="sm">${esc(m.accNaam)} · ${esc(m.pouleNaam)}${co.length?' · met '+esc(co.join(', ')):''}</span></li>`}).join('')}</ul></div>`).join('')}</div>`:'<p class="msg">Geen scheidsrechters gevonden voor deze filter.</p>';
+  $('out').innerHTML=arr.length?`<div class="refs">${arr.map(([n,ms])=>`<div class="rc${isMe(n)?' me':''}"><h3>${esc(n)}<small>${ms.length} wedstrijd${ms.length>1?'en':''}</small></h3><ul>${(refSel||openC.has(n)?ms:ms.slice(0,CMAX)).map(m=>{const co=(refsOf(m)||[]).filter(x=>x!==n);return`<li><b>${esc(dayKey(m).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric'}))} ${esc(time(m))}</b> · <a href="${WEB+encodeURIComponent(m.guid)}" target="_blank" rel="noopener">${esc(m.tTNaam)} – ${esc(m.tUNaam)}</a><br><span class="sm">${esc(m.accNaam)} · ${esc(m.pouleNaam)}${co.length?' · met '+esc(co.join(', ')):''}</span></li>`}).join('')}</ul>${!refSel&&ms.length>CMAX?`<button class="more" data-card="${esc(n)}" aria-expanded="${openC.has(n)}">${openC.has(n)?'Toon minder':`+ ${ms.length-CMAX} andere`}</button>`:''}</div>`).join('')}</div>`:'<p class="msg">Geen scheidsrechters gevonden voor deze filter.</p>';
 }
 
 const reeks=p=>String(p||'').trim().replace(/\s+[A-Z]$/,'').trim();

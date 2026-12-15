@@ -57,6 +57,12 @@ main{padding:16px}
 .stats{display:flex;flex-wrap:wrap;gap:24px;margin:4px 0 16px}
 .stats b{font:700 30px/1 "Barlow Condensed",sans-serif;display:block}
 .stats span{color:var(--mute);font-size:13px}
+.stats .tg{all:unset;cursor:pointer;border-radius:8px;padding:4px 10px;margin:-4px -10px;border:1px dashed transparent}
+.stats .tg:hover{border-color:var(--or)}
+.stats .tg b{color:var(--warn)}
+.stats .tg[aria-pressed=true]{background:var(--or);color:#fff}
+.stats .tg[aria-pressed=true] b,.stats .tg[aria-pressed=true] span{color:#fff}
+.stats .tg:focus-visible{outline:3px solid var(--or)}
 .prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:12px;display:none}
 .prog i{display:block;height:100%;background:var(--or);width:0;transition:width .2s}
 .msg{color:var(--mute);margin:6px 0 12px}
@@ -202,8 +208,9 @@ $('vM').onclick=()=>setView('M');$('vR').onclick=()=>setView('R');
 $('out').addEventListener('click',e=>{const r=e.target.closest('.ref');if(r){pickRef(r.textContent);window.scrollTo({top:0,behavior:'smooth'})}});
 $('prof').addEventListener('click',e=>{const b=e.target.closest('.pick');if(b)pickRef(b.dataset.n)});
 
-let refSel='',act=-1,opts=[];
-function pickRef(n){refSel=n||'';$('ref').value=refSel;$('refX').hidden=!refSel;closeList();render()}
+let refSel='',act=-1,opts=[],onlyOpen=false;
+$('stats').addEventListener('click',e=>{if(!e.target.closest('#tgOpen'))return;onlyOpen=!onlyOpen;if(onlyOpen&&refSel){refSel='';$('ref').value='';$('refX').hidden=true}if(onlyOpen)setView('M');else render()});
+function pickRef(n){refSel=n||'';if(refSel)onlyOpen=false;$('ref').value=refSel;$('refX').hidden=!refSel;closeList();render()}
 function closeList(){$('refList').hidden=true;$('ref').setAttribute('aria-expanded','false');act=-1}
 function names(){
   const c=new Map();
@@ -266,6 +273,7 @@ function filtered(noRef){
   return matches.filter(m=>{
     const r=refsOf(m);
     if(refSel&&!noRef&&!(r||[]).includes(refSel))return false;
+    if(onlyOpen&&!noRef&&!(r&&r.length===0))return false;
     if(!q)return true;
     return norm([m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,(r||[]).join(' ')].join(' ')).includes(q);
   });
@@ -282,8 +290,8 @@ function render(){
   const names=new Set(known.flatMap(refsOf));
   const mine=known.filter(m=>refsOf(m).some(isMe)).length;
   $('stats').innerHTML=all?[
-    [all,'wedstrijden'],[names.size,'scheidsrechters'],[open,'zonder ref'],...($('me').value.trim()?[[mine,'voor jou']]:[]),...(list.length!==all?[[list.length,'getoond']]:[])
-  ].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join(''):'';
+    [all,'wedstrijden'],[names.size,'scheidsrechters'],[open,'zonder ref','tg'],...($('me').value.trim()?[[mine,'voor jou']]:[]),...(list.length!==all?[[list.length,'getoond']]:[])
+  ].map(([n,l,t])=>t?`<button class="tg" id="tgOpen" aria-pressed="${onlyOpen}" title="${onlyOpen?'Toon alle wedstrijden':'Toon alleen wedstrijden zonder ref'}"><b>${n}</b><span>${l}${onlyOpen?' ✕':''}</span></button>`:`<div><b>${n}</b><span>${l}</span></div>`).join(''):'';
   renderProf(list);
   if(!$('refList').hidden)showList();
   if(!all){$('out').innerHTML='';return}

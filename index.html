@@ -34,7 +34,6 @@ main{padding:16px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{border:0;background:var(--card);color:var(--ink);padding:10px 14px;cursor:pointer;min-height:44px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-label.ck{display:flex;gap:6px;align-items:center;cursor:pointer}
 .cb{position:relative;flex:1 1 260px;display:flex}
 .tools .cb input{flex:1;padding-right:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 44px 10px 12px;font-size:16px;min-height:44px}
 #refX{position:absolute;right:2px;top:2px;bottom:2px;width:40px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:16px}
@@ -122,8 +121,6 @@ footer{padding:20px 16px 40px;color:var(--mute);font-size:13px}
       <button id="vM" aria-pressed="true">Per wedstrijd</button>
       <button id="vR" aria-pressed="false">Per scheidsrechter</button>
     </div>
-    <label class="ck"><input type="checkbox" id="open"> Alleen zonder ref</label>
-    <button class="btn ghost" id="csv" style="color:var(--ink);border-color:var(--line)">CSV</button>
   </div>
   <div class="prog" id="prog"><i></i></div>
   <div class="msg" id="msg">Kies één of meer regio's en een periode, en klik op Laden.</div>
@@ -198,7 +195,6 @@ $('dt').onchange=setRange;$('dt2').onchange=setRange;
 $('presets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;preset=b.dataset.p;store.set('preset',preset);applyPreset(preset);showWeek();load()});
 $('load').onclick=()=>load(true);
 $('q').oninput=render;
-$('open').onchange=render;
 $('me').value=store.get('me','');
 $('me').oninput=()=>{store.set('me',$('me').value);render()};
 const setView=v=>{view=v;store.set('view',v);$('vM').setAttribute('aria-pressed',v==='M');$('vR').setAttribute('aria-pressed',v==='R');render()};
@@ -266,11 +262,10 @@ async function load(force){
 const refsOf=m=>detCache.get(m.guid)?.r;
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function filtered(noRef){
-  const q=norm($('q').value.trim()),only=$('open').checked;
+  const q=norm($('q').value.trim());
   return matches.filter(m=>{
     const r=refsOf(m);
     if(refSel&&!noRef&&!(r||[]).includes(refSel))return false;
-    if(only&&!(r&&r.length===0))return false;
     if(!q)return true;
     return norm([m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,(r||[]).join(' ')].join(' ')).includes(q);
   });
@@ -353,13 +348,6 @@ function renderProf(list){
   </div>
   `;
 }
-
-$('csv').onclick=()=>{
-  const rows=[['Datum','Uur','Thuis','Uit','Reeks','Zaal','Scheidsrechter 1','Scheidsrechter 2','Scheidsrechter 3','Uitslag','Link']];
-  for(const m of filtered()){const r=refsOf(m)||[];rows.push([m.datumString,time(m),m.tTNaam,m.tUNaam,m.pouleNaam,m.accNaam,r[0]||'',r[1]||'',r[2]||'',(m.uitslag||'').trim(),WEB+m.guid])}
-  const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`aanduidingen_${ymd(wkStart)}_${ymd(wkEnd)}.csv`;a.click();
-};
 
 setView(view);showWeek();load();
 }
